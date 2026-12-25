@@ -44,15 +44,17 @@ jobs:
         run: |
           cd "$SRC"
           dirs=$(ls -d res smali* 2>/dev/null)
-          files=$(grep -rliE '#(ff)?17181c|-0xe8e7e4\b' $dirs || true)
+          files=$(grep -rliE '#(ff)?(17181c|25252d)|-0x(e8e7e4|dadad3)\b' $dirs || true)
           if [ -z "$files" ]; then
-            echo "::error::Цвет #17181C не найден"
+            echo "::error::Цвета не найдены"
             exit 1
           fi
           echo "$files"
           echo "$files" | tr '\n' '\0' | xargs -0 sed -i -E \
             -e 's/#(ff)?17181c\b/#ff000000/Ig' \
-            -e 's/-0xe8e7e4\b/-0x1000000/g'
+            -e 's/-0xe8e7e4\b/-0x1000000/g' \
+            -e 's/#(ff)?25252d\b/#ff000000/Ig' \
+            -e 's/-0xdadad3\b/-0x1000000/g'
 
       - name: Build
         run: java -jar apktool.jar b "$SRC" -o unsigned.apk
