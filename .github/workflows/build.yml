@@ -2,22 +2,23 @@ name: Build black APK
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Тег релиза мода
+        required: true
+        default: 2.0.0-26.45.0
 
 permissions:
   contents: read
 
 env:
-  SRC: 26.34.1-1.5.3
+  SRC: src
   APKTOOL: 2.12.1
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,6 +26,19 @@ jobs:
 
       - name: Download apktool
         run: curl -fL -o apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL}/apktool_${APKTOOL}.jar"
+
+      - name: Decode release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo WhiteMAX-Mod/whitemaxmod --pattern '*.apk' --dir release
+          ls -l release
+          if [ "$(ls release/*.apk | wc -l)" -ne 1 ]; then
+            echo "::error::В релизе несколько APK, нужно выбрать один"
+            exit 1
+          fi
+          java -jar apktool.jar d release/*.apk -o "$SRC"
 
       - name: Black theme
         run: |
