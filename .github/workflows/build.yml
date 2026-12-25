@@ -270,7 +270,7 @@ jobs:
 
           if os.environ.get('STORY') == 'true':
               # 2. story icon -> empty
-              EMPTY = f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" />\n'
+              EMPTY = f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z" /></vector>\n'
               for name in ('icon_new_story', 'icon_story_add'):
                   remove('drawable', name)
                   write(f'res/drawable/{name}.xml', EMPTY)
