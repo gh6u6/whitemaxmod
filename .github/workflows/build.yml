@@ -44,10 +44,10 @@ jobs:
         run: |
           cat > find.py <<'PY'
           import os, re, pathlib
-          target = (0x25, 0x25, 0x2D)
+          targets = [(0x0F, 0x0F, 0x11), (0x25, 0x25, 0x2D), (0x43, 0x44, 0x56)]
           def near(v):
               a, r, g, b = [(v >> s) & 255 for s in (24, 16, 8, 0)]
-              return a > 0 and all(abs(c * a / 255 - t) <= 2 for c, t in zip((r, g, b), target))
+              return a > 0 and any(all(abs(c * a / 255 - t) <= 2 for c, t in zip((r, g, b), tg)) for tg in targets)
           for root, _, files in os.walk(os.environ['SRC']):
               for f in files:
                   if not f.endswith(('.xml', '.smali')):
@@ -75,7 +75,7 @@ jobs:
         run: |
           cd "$SRC"
           dirs=$(ls -d res smali* 2>/dev/null)
-          files=$(grep -rliE '#(ff)?(17181c|25252d)|-0x(e8e7e4|dadad3)\b' $dirs || true)
+          files=$(grep -rliE '#(ff)?(17181c|25252d|25262d|0f0f11)|-0x(e8e7e4|dadad3|8?dad9d3|f0f0ef)\b' $dirs || true)
           if [ -z "$files" ]; then
             echo "::error::Цвета не найдены"
             exit 1
@@ -85,7 +85,12 @@ jobs:
             -e 's/#(ff)?17181c\b/#ff000000/Ig' \
             -e 's/-0xe8e7e4\b/-0x1000000/g' \
             -e 's/#(ff)?25252d\b/#ff000000/Ig' \
-            -e 's/-0xdadad3\b/-0x1000000/g'
+            -e 's/-0xdadad3\b/-0x1000000/g' \
+            -e 's/#(ff)?25262d\b/#ff000000/Ig' \
+            -e 's/-0xdad9d3\b/-0x1000000/g' \
+            -e 's/-0x8dad9d3\b/-0x9000000/g' \
+            -e 's/#(ff)?0f0f11\b/#ff000000/Ig' \
+            -e 's/-0xf0f0ef\b/-0x1000000/g'
 
       - name: Build
         run: java -jar apktool.jar b "$SRC" -o unsigned.apk
