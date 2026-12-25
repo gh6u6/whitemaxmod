@@ -40,6 +40,22 @@ jobs:
           fi
           java -jar apktool.jar d release/*.apk -o "$SRC"
 
+      - name: Collect mod files
+        run: |
+          mkdir -p dump
+          cp "$SRC/AndroidManifest.xml" "$SRC/res/values/public.xml" dump/
+          for d in "$SRC"/smali*/one/me/mods; do
+            [ -d "$d" ] && cp -r "$d" "dump/mods_$(basename "$(dirname "$(dirname "$d")")")"
+          done
+          (cd "$SRC" && find res -iname '*stor*'; find res -path '*mipmap*' -o -iname '*launcher*' -o -iname '*logo*') > dump/files.txt
+          (cd "$SRC" && grep -rniE 'stories|story' res/layout* | head -300) > dump/story_layouts.txt || true
+          (cd "$SRC" && grep -rliE 'stories|story' smali* | head -300) > dump/story_code.txt || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: dump
+
       - name: Black theme
         run: |
           cat > black.py <<'PY'
