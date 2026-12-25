@@ -1,0 +1,67 @@
+name: Build black APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SRC: 26.34.1-1.5.3
+  APKTOOL: 2.12.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download apktool
+        run: curl -fL -o apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL}/apktool_${APKTOOL}.jar"
+
+      - name: Black theme
+        run: |
+          cd "$SRC"
+          dirs=$(ls -d res smali* 2>/dev/null)
+          files=$(grep -rliE '#(ff)?17181c|-0xe8e7e4\b' $dirs || true)
+          if [ -z "$files" ]; then
+            echo "::error::Цвет #17181C не найден"
+            exit 1
+          fi
+          echo "$files"
+          echo "$files" | tr '\n' '\0' | xargs -0 sed -i -E \
+            -e 's/#(ff)?17181c\b/#ff000000/Ig' \
+            -e 's/-0xe8e7e4\b/-0x1000000/g'
+
+      - name: Build
+        run: java -jar apktool.jar b "$SRC" -o unsigned.apk
+
+      - name: Sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > key.jks
+          else
+            echo "::warning::Нет своего ключа, создан временный"
+            export KEYSTORE_PASS=temporary123
+            keytool -genkeypair -keystore key.jks -storepass "$KEYSTORE_PASS" \
+              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname CN=mod
+          fi
+          "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks key.jks --ks-pass env:KEYSTORE_PASS \
+            --out whitemax-black.apk aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whitemax-black
+          path: whitemax-black.apk
