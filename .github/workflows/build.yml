@@ -7,6 +7,18 @@ on:
         description: Тег релиза мода
         required: true
         default: 2.0.0-26.45.0
+      buttons:
+        description: Чёрные кнопки
+        type: boolean
+        default: false
+      story:
+        description: Убрать значок историй
+        type: boolean
+        default: false
+      logo:
+        description: Свой логотип
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -85,6 +97,10 @@ jobs:
           python3 black.py
 
       - name: Buttons, story icon, logo
+        env:
+          BUTTONS: ${{ inputs.buttons }}
+          STORY: ${{ inputs.story }}
+          LOGO_ON: ${{ inputs.logo }}
         run: |
           cat > custom.py <<'PY'
           import os, re, sys, base64, pathlib, glob
@@ -222,67 +238,70 @@ jobs:
 
           A = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 
-          # 1. white buttons -> black, dark text on them -> white
-          BG = {'-0x80706': '-0x1000000', '-0x4b4338': '-0x1000000', '-0x615a50': '-0x1000000'}
-          TEXT = {'-0xebe9e6': '-0x1', '-0xe1ddd8': '-0x1'}
-          METHODS = {
-              'patchAppearanceScreen': {**BG, **TEXT},
-              'styleModCardIfNeeded': BG,
-              'tintChildrenForModCard': TEXT,
-              'showBackgroundDialog': {**BG, **TEXT},
-              'showColorsDialog': {**BG, **TEXT},
-          }
-          done = set()
-          for p in src.glob('smali*/one/me/mods/*.smali'):
-              old = p.read_text(encoding='utf-8')
-              def patch(m):
-                  body = m[0]
-                  for name, table in METHODS.items():
-                      if ' ' + name + '(' in body.split('\n')[0]:
-                          for a, b in table.items():
-                              body, n = re.subn(r'(const [vp]\d+, )' + a + r'\b', r'\g<1>' + b, body)
-                              if n:
-                                  done.add(name)
-                  return body
-              new = re.sub(r'^\.method.*?^\.end method', patch, old, flags=re.S | re.M)
-              if new != old:
-                  p.write_text(new, encoding='utf-8')
-          missing = set(METHODS) - done
-          if missing:
-              sys.exit('Не найдены кнопки: ' + ', '.join(sorted(missing)))
+          if os.environ.get('BUTTONS') == 'true':
+              # 1. white buttons -> black, dark text on them -> white
+              BG = {'-0x80706': '-0x1000000', '-0x4b4338': '-0x1000000', '-0x615a50': '-0x1000000'}
+              TEXT = {'-0xebe9e6': '-0x1', '-0xe1ddd8': '-0x1'}
+              METHODS = {
+                  'patchAppearanceScreen': {**BG, **TEXT},
+                  'styleModCardIfNeeded': BG,
+                  'tintChildrenForModCard': TEXT,
+                  'showBackgroundDialog': {**BG, **TEXT},
+                  'showColorsDialog': {**BG, **TEXT},
+              }
+              done = set()
+              for p in src.glob('smali*/one/me/mods/*.smali'):
+                  old = p.read_text(encoding='utf-8')
+                  def patch(m):
+                      body = m[0]
+                      for name, table in METHODS.items():
+                          if ' ' + name + '(' in body.split('\n')[0]:
+                              for a, b in table.items():
+                                  body, n = re.subn(r'(const [vp]\d+, )' + a + r'\b', r'\g<1>' + b, body)
+                                  if n:
+                                      done.add(name)
+                      return body
+                  new = re.sub(r'^\.method.*?^\.end method', patch, old, flags=re.S | re.M)
+                  if new != old:
+                      p.write_text(new, encoding='utf-8')
+              missing = set(METHODS) - done
+              if missing:
+                  sys.exit('Не найдены кнопки: ' + ', '.join(sorted(missing)))
 
-          # 2. story icon -> empty
-          EMPTY = f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" />\n'
-          for name in ('icon_new_story', 'icon_story_add'):
-              remove('drawable', name)
-              write(f'res/drawable/{name}.xml', EMPTY)
+          if os.environ.get('STORY') == 'true':
+              # 2. story icon -> empty
+              EMPTY = f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" />\n'
+              for name in ('icon_new_story', 'icon_story_add'):
+                  remove('drawable', name)
+                  write(f'res/drawable/{name}.xml', EMPTY)
 
-          # 3. logo on black
-          write('res/drawable-nodpi/bm_logo.png', base64.b64decode(LOGO))
-          ADAPTIVE = f"""<adaptive-icon {A}>
-              <background android:drawable="@android:color/black" />
-              <foreground>
-                  <inset android:drawable="@drawable/bm_logo" android:inset="27%" />
-              </foreground>
-          </adaptive-icon>
-          """
-          for name in ('ic_launcher', 'wm_icon_default'):
-              remove('mipmap', name)
-              write(f'res/mipmap-anydpi/{name}.xml', ADAPTIVE)
-          remove('drawable', 'wm_preview_default')
-          write('res/drawable/wm_preview_default.xml', f"""<layer-list {A}>
-              <item>
-                  <shape android:shape="rectangle">
-                      <solid android:color="#ff000000" />
-                      <stroke android:width="1dp" android:color="#33ffffff" />
-                      <corners android:radius="18dp" />
-                  </shape>
-              </item>
-              <item>
-                  <inset android:drawable="@drawable/bm_logo" android:inset="18%" />
-              </item>
-          </layer-list>
-          """)
+          if os.environ.get('LOGO_ON') == 'true':
+              # 3. logo on black
+              write('res/drawable-nodpi/bm_logo.png', base64.b64decode(LOGO))
+              ADAPTIVE = f"""<adaptive-icon {A}>
+                  <background android:drawable="@android:color/black" />
+                  <foreground>
+                      <inset android:drawable="@drawable/bm_logo" android:inset="27%" />
+                  </foreground>
+              </adaptive-icon>
+              """
+              for name in ('ic_launcher', 'wm_icon_default'):
+                  remove('mipmap', name)
+                  write(f'res/mipmap-anydpi/{name}.xml', ADAPTIVE)
+              remove('drawable', 'wm_preview_default')
+              write('res/drawable/wm_preview_default.xml', f"""<layer-list {A}>
+                  <item>
+                      <shape android:shape="rectangle">
+                          <solid android:color="#ff000000" />
+                          <stroke android:width="1dp" android:color="#33ffffff" />
+                          <corners android:radius="18dp" />
+                      </shape>
+                  </item>
+                  <item>
+                      <inset android:drawable="@drawable/bm_logo" android:inset="18%" />
+                  </item>
+              </layer-list>
+              """)
           print('OK')
           PY
           python3 custom.py
