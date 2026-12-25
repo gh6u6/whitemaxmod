@@ -44,7 +44,7 @@ jobs:
         run: |
           cat > find.py <<'PY'
           import os, re, pathlib
-          targets = [(0x0F, 0x0F, 0x11), (0x25, 0x25, 0x2D), (0x43, 0x44, 0x56)]
+          targets = [(0x0F, 0x0F, 0x11), (0x25, 0x25, 0x2D), (0x43, 0x44, 0x56), (0x13, 0x14, 0x17), (0x1E, 0x1F, 0x23)]
           def near(v):
               a, r, g, b = [(v >> s) & 255 for s in (24, 16, 8, 0)]
               return a > 0 and any(all(abs(c * a / 255 - t) <= 2 for c, t in zip((r, g, b), tg)) for tg in targets)
@@ -60,7 +60,8 @@ jobs:
                           found += [int(h, 16) & 0xFFFFFFFF
                                     for h in re.findall(r' (-?0x[0-9a-f]{6,8})\b', line)]
                       pin = 'values' in root and 'pin' in line.lower() and 'color' in line.lower()
-                      if pin or any(near(v) for v in found):
+                      splash = any(k in line.lower() for k in ('splashscreenbackground', 'windowbackground'))
+                      if pin or splash or any(near(v) for v in found):
                           print(f'{p}:{n}: {line.strip()[:160]}')
           PY
           python3 find.py > colors.txt
